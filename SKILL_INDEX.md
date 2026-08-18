@@ -1,6 +1,6 @@
 # Skill index
 
-This catalog lists the 153 integrated skill packages. Each leaf directory contains the required authoring pair:
+This catalog lists the 154 integrated skill packages. Each leaf directory contains the required authoring pair:
 
 - `SKILL.md`
 - `EVAL.md`
@@ -32,6 +32,7 @@ Some leaves may also contain optional `scripts/`, `references/`, `assets/`, or `
 - `adobe-firefly-image`
 - `alibaba-image-models`
 - `amazon-nova-canvas`
+- `atlas-cloud-image-generation`
 - `black-forest-labs-flux`
 - `bria-fibo-image`
 - `bytedance-seedream`

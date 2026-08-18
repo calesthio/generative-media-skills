@@ -45,7 +45,7 @@ The agent gets judgment where judgment matters and executable validation where p
 
 ## Full Catalog
 
-Browse all 153 packages in [SKILL_INDEX.md](SKILL_INDEX.md).
+Browse all 154 packages in [SKILL_INDEX.md](SKILL_INDEX.md).
 
 At a glance:
 
@@ -54,7 +54,7 @@ At a glance:
 | Providers | 3D generation | 3 |
 | Providers | Audio enhancement | 1 |
 | Providers | Avatar video | 5 |
-| Providers | Image generation | 18 |
+| Providers | Image generation | 19 |
 | Providers | Image understanding | 2 |
 | Providers | Lip sync | 2 |
 | Providers | Motion capture | 2 |
