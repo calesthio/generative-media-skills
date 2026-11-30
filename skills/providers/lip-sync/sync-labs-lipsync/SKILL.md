@@ -32,31 +32,42 @@ those are different product categories.
 ## What the models are and how to choose
 
 All model facts below are from sync.so/docs (models pages and pricing), verified
-2026-07-10. Prices are quoted per second of **output** at 25 fps and move with plan
-tier, so treat them as dated reference, not a contract.
+2026-07-10 and re-checked 2026-11-30 (prices unchanged). Prices are quoted per second of
+**output** at 25 fps and move with plan tier, so treat them as dated reference, not a
+contract.
 
 | Model ID | Face resolution | Obstruction handling | Speed (docs) | Price/sec @25fps | Built for |
 |---|---|---|---|---|---|
 | `lipsync-1.9.0-beta` | face crop | none | ~3x real-time (fastest) | $0.02–0.025 | cheap, simple, frontal clips; generic mouth motion |
-| `lipsync-2` | 512×512 crop | optional (`occlusion_detection_enabled`) | ~1x real-time | $0.04–0.05 | general-purpose default; preserves each speaker's style |
+| `lipsync-2` | 512×512 crop | optional (`occlusion_detection_enabled`) | ~1x real-time | $0.04–0.05 | cost-efficient general model; preserves each speaker's style |
 | `lipsync-2-pro` | 512×512 + diffusion super-res | optional | ~0.5–0.7x (1.5–2x slower than lipsync-2) | $0.067–0.083 | premium detail on beards, teeth, fine facial features |
-| `sync-3` | 4K native, full-shot | automatic, built-in | fast (processes whole shot at once) | $0.107–0.133 | close-ups, profiles/extreme angles, partial faces, still-image input |
+| `sync-3` | 4K native, full-shot | automatic, built-in | fast (processes whole shot at once) | $0.107–0.133 | documented default model; close-ups, profiles/extreme angles, partial faces, still-image input |
 | `react-1` | expression/head editing | — | short clips only | (see pricing page) | change emotion, expression, and head motion, not just lips |
+
+Documented default (verified 2026-11-30): the sync-3 model page lists its status as
+"Default model for all users", and the quickstart lists `sync-3` as the default model.
+The decision guidance below follows that default and states when a cheaper model is the
+better trade.
 
 Decision guidance (heuristic, grounded in the documented capability differences):
 
-- **Start at `lipsync-2`** for a normal, well-lit, roughly frontal talking head. It is
-  the documented "most natural" general model and the cheapest of the current-quality
-  tier. Escalate only for a reason.
-- **Go to `lipsync-2-pro`** when the mouth region shows fine texture that a viewer will
-  scrutinize — facial hair crossing the lips, visible teeth in close-up, high-bitrate
-  footage where 512-crop softness would read as a downgrade. It is slower and ~1.7x the
-  cost; do not pay for it on a wide shot where the face is small.
-- **Go to `sync-3`** when the shot breaks the frontal-face assumption: profile/over-the-
-  shoulder angles, a hand or mic crossing the mouth, a cropped/partial face, or a
-  genuine 4K deliverable where a 512 crop composited back would be soft. `sync-3` also
-  handles obstructions with **no** configuration and is the **only** model that accepts
-  a **still image** as the visual input (JPEG/PNG/WebP) to animate a portrait from audio.
+- **Start at `sync-3`**, the documented default. It processes the whole shot at once
+  (no chunk-boundary flicker), handles obstructions, profile/over-the-shoulder angles,
+  close-ups and cropped/partial faces with **no** configuration, outputs 4K natively,
+  and is the **only** model that accepts a **still image** (JPEG/PNG/WebP) as the visual
+  input. Leave `temperature`, `occlusion_detection_enabled` and `reasoning_enabled` out
+  of sync-3 requests: the model manages them, and `reasoning_enabled: true` returns
+  HTTP 400.
+- **Drop to `lipsync-2`** when cost matters more than headroom and the footage is easy:
+  a well-lit, roughly frontal talking head with natural speaking motion and no
+  obstruction, where the face is small enough that a 512×512 crop composites back
+  cleanly. It costs roughly a third of sync-3 per second, and the docs list it as best
+  for "most videos". Typical cases: high-volume variants, drafts, previews.
+- **Use `lipsync-2-pro`** as the mid-price option when the mouth region shows fine
+  texture a viewer will scrutinize (facial hair crossing the lips, visible teeth) on
+  otherwise frontal footage. It is slower than lipsync-2 and ~1.7x its cost; it still
+  processes the face at 512×512 with super-resolution, so it does not cover the angle,
+  occlusion or still-image cases that need sync-3.
 - **Use `lipsync-1.9.0-beta`** only for throwaway/high-volume/tight-budget work where
   generic lip motion is acceptable; its mouth shapes are not speaker-specific.
 - **Use `react-1`** when the deliverable requires *acting*, not just sync — you want the
@@ -64,10 +75,11 @@ Decision guidance (heuristic, grounded in the documented capability differences)
   capped at 15 seconds (documented hard limit) and it exposes an emotion prompt of
   `happy | sad | angry | disgusted | surprised | neutral`.
 
-Documented limitation to plan around: **`lipsync-2` and `lipsync-2-pro` require natural
-speaking motion in the input video.** A near-static frame (a locked-off portrait, a
-person holding still) may not sync well on those models — that is exactly the case for
-`sync-3` (which can "open silent lips naturally") or a still-image `sync-3` job.
+Documented limitation to plan around when choosing a cheaper model: **`lipsync-2` and
+`lipsync-2-pro` require natural speaking motion in the input video.** A near-static frame
+(a locked-off portrait, a person holding still) may not sync well on those models — keep
+those shots on `sync-3`, which can open silent lips (with generic rather than
+speaker-style motion, per the docs) or run as a still-image job.
 
 ## API shape
 
@@ -87,23 +99,26 @@ Documented facts below verified 2026-07-10 against sync.so/docs API reference.
 
 ### Request body
 
+*Example* (sync-3, the default):
+
 ```json
 {
-  "model": "lipsync-2",
+  "model": "sync-3",
   "input": [
     { "type": "video", "url": "https://cdn.example.com/source.mp4" },
     { "type": "audio", "url": "https://cdn.example.com/newvoice.mp3" }
   ],
   "options": {
     "sync_mode": "cut_off",
-    "temperature": 0.5,
-    "active_speaker_detection": { "auto_detect": true },
-    "occlusion_detection_enabled": false
+    "active_speaker_detection": { "auto_detect": true }
   },
   "outputFileName": "dub_v1",
   "webhookUrl": "https://your.app/hooks/sync"
 }
 ```
+
+On `lipsync-2` / `lipsync-2-pro` the same body may also carry `"temperature": 0.5` and
+`"occlusion_detection_enabled": false` in `options`; omit both on `sync-3`.
 
 Field notes (documented):
 
@@ -119,17 +134,21 @@ Field notes (documented):
   video), `bounce` (ping-pong the video forward/back). Ignored for image inputs. `cut_off`
   is the safe default for dubbing when the new voice is shorter and you don't want frozen
   tails; `remap` risks unnatural motion speed, so use it deliberately.
-- **`options.temperature`** — 0.0–1.0, expressiveness of the generated mouth motion.
-  Higher is more animated but can over-articulate; lower is calmer/more conservative.
-  (Documented range; effect is a first-party parameter description.)
+- **`options.temperature`** — `lipsync-2` / `lipsync-2-pro` only. 0.0–1.0, default 0.5,
+  expressiveness of the generated mouth motion. Higher is more animated but can
+  over-articulate; lower is calmer/more conservative. sync-3 manages expressiveness
+  itself; omit the field. (Documented range; effect is a first-party parameter
+  description.)
 - **`options.active_speaker_detection`** — for multi-face frames. `{auto_detect: true}`
   lets the model pick the talking face; otherwise pin the speaker with `coordinates`,
   `bounding_boxes`, `bounding_boxes_url`, and/or `frame_number`. Without this, a
   multi-face clip can drive the wrong face. Active Speaker Detection is a paid-tier
   feature (Creator plan and up).
 - **`options.occlusion_detection_enabled`** — on `lipsync-2` / `lipsync-2-pro`, turn on
-  when hands/mics/hair cross the mouth. On `sync-3` it is automatic and this flag is
-  unnecessary.
+  when hands/mics/hair cross the mouth (slower). On `sync-3` it is automatic; omit it.
+- **`options.reasoning_enabled`** — `lipsync-2-pro` only (extra frame analysis for
+  artifacts and hard poses, slower). Built into `sync-3`; setting it to `true` on sync-3
+  returns HTTP 400.
 - **`options.model_mode`** — `lips | face | head` (region the model is allowed to edit;
   broader modes drive expression/head, relevant to `react-1`-style editing).
 - **`options.prompt`** — emotion for `react-1`: `happy | sad | angry | disgusted |
@@ -170,8 +189,9 @@ Two ways to learn the outcome:
 
 - **Intent:** dub a 45 s English product ad into Spanish, keeping the presenter's own
   voice character, delivering a clean 1080p MP4.
-- **Model:** `lipsync-2` (frontal, well-lit presenter; no occlusion) — escalate to
-  `sync-3` only if QA shows profile shots.
+- **Model:** `sync-3`, the documented default. For a large batch of frontal, well-lit,
+  unobstructed ads where budget is tight, `lipsync-2` at roughly a third of the price is a
+  reasonable trade; keep any close-up, angled or obstructed shot on sync-3.
 - **Inputs/constraints:** source video hosted at a public URL (over the 20 MB direct-
   upload limit, so URL not upload). Spanish audio produced by an ElevenLabs voice cloned
   from the presenter's own consented English audio (30+ s clean single-speaker sample).
@@ -186,11 +206,11 @@ job = sync.generations.create(
         Video(url="https://cdn.example.com/ad_en_1080p.mp4"),
         Audio(url="https://cdn.example.com/ad_es_clonedvoice.wav"),
     ],
-    model="lipsync-2",
+    model="sync-3",
     options=GenerationOptions(
         sync_mode="cut_off",          # ES track is shorter; trim video tail
-        occlusion_detection_enabled=False,
         active_speaker_detection={"auto_detect": True},
+        # no temperature / occlusion_detection_enabled: sync-3 manages both
     ),
     output_file_name="ad_es_v1",
 )
@@ -199,13 +219,15 @@ job = sync.generations.create(
 
 - **Why structured this way:** `cut_off` avoids a frozen final frame when the translated
   line runs short. Voice is cloned from the *presenter's own* consented sample — the
-  consent-first path. 1080p input keeps face detection reliable while the 512 crop
-  composites back cleanly at that scale.
+  consent-first path. 1080p input keeps face detection reliable; sync-3 renders the face
+  natively, so there is no 512-crop softness to manage in the hero close-up.
 - **Expected result:** lips track the Spanish audio, presenter's cadence preserved, rest
   of frame identical to source.
 - **Likely failures:** if the ES track is much longer than the video, `cut_off` will
   truncate speech — switch to `remap` (accept mild speed change) or re-time the script.
-  If QA shows soft teeth in the close-up hero shot, re-run that shot on `lipsync-2-pro`.
+  If the job was dropped to `lipsync-2` for cost and QA shows soft teeth in a close-up,
+  re-run that shot on `sync-3` (or `lipsync-2-pro` if the shot is frontal and
+  unobstructed).
 
 ### Example 2 — Multi-speaker dialogue dub in one job (segments)
 
@@ -227,6 +249,9 @@ job = sync.generations.create(
 )
 ```
 
+- **Model note:** sync.'s own segments guide uses `lipsync-2` in its examples, and this
+  example follows it; check that your chosen model accepts `segments` before switching
+  it to `sync-3`.
 - **Why:** `segments` binds each TTS line to a time range and (via active-speaker
   detection per segment if needed) the right face. Keeps a two-person scene in one job.
 - **Failure modes:** overlapping/mis-timed segments return
@@ -313,7 +338,7 @@ Before shipping, check each of these — the first two are the ones that make ou
    "smeared" or averaged mouth, lost lip shape, or a jaw that moves unlike the subject.
    On `lipsync-1.9.0-beta` expect generic (non-speaker-specific) motion by design.
 3. **Mouth-region artifacts.** Inspect teeth (blurred/merged teeth are the classic
-   `lipsync-2` tell — fix with `lipsync-2-pro`), the lip/skin seam (blend/color/lighting
+   `lipsync-2` tell — fix with `sync-3`, or `lipsync-2-pro` on frontal footage), the lip/skin seam (blend/color/lighting
    mismatch at the composite boundary), and beard/mustache continuity across the mouth.
 4. **Occlusion handling.** If a hand, mic, or hair crosses the mouth, does the model paint
    through it (wrong) or respect it? If wrong on `lipsync-2/pro`, set
@@ -353,10 +378,10 @@ was rejected. Key cases and fixes:
 
 General repair ladder for a poor-but-successful result (heuristic): improve the input
 (lighting, isolate voice, stabilize, raise resolution to 1080p, front the face) →
-adjust parameters (`sync_mode`, `temperature`, `occlusion_detection_enabled`,
-active-speaker pin) → escalate model (`lipsync-2` → `lipsync-2-pro` for detail, or →
-`sync-3` for angle/occlusion/4K). Input quality dominates; try it before spending on a
-pricier model.
+adjust parameters (`sync_mode`, active-speaker pin; on `lipsync-2/pro` also
+`temperature` and `occlusion_detection_enabled`) → if a cheaper model was used, move the
+shot to `sync-3` (or `lipsync-2-pro` for fine detail on frontal footage). Input quality
+dominates; try it before re-rendering on a pricier model.
 
 ## Consent, likeness, and rights (do this before generating)
 
@@ -391,14 +416,14 @@ Operating rules for an agent:
 These obligations are independent of which model you pick and take precedence over
 completing the generation.
 
-## Sources (verified 2026-07-10)
+## Sources (verified 2026-07-10; model pages and quickstart re-checked 2026-11-30)
 
 First-party (Sync Labs / sync.so):
 - Introduction — https://sync.so/docs/introduction
 - Lipsync models — https://sync.so/docs/models/lipsync
-- sync-3 model — https://sync.so/docs/models/sync-3 ; https://sync.so/sync-3
+- sync-3 model (status: "Default model for all users"; options it manages) — https://sync.so/docs/models/sync-3 ; https://sync.so/sync-3
 - react-1 model — https://sync.so/react-1
-- Quickstart — https://sync.so/docs/quickstart
+- Quickstart (lists `sync-3` as the default model) — https://sync.so/docs/quickstart
 - Create Generation API reference — https://sync.so/docs/api-reference/api/generate-api/create.md
 - Error handling — https://sync.so/docs/developer-guides/error-handling (catalog: `GET https://api.sync.so/v2/errors`)
 - Webhooks — https://sync.so/docs/api-reference/guides/webhooks
