@@ -227,6 +227,8 @@ def verify_manifest(root_arg: str, manifest_arg: str, require_all_files: bool) -
 
     manifest_input = Path(manifest_arg)
     manifest = manifest_input if manifest_input.is_absolute() else root / manifest_input
+    if manifest.is_symlink():
+        raise ManifestError("manifest must be a regular file inside root, not a symlink")
     manifest = manifest.resolve(strict=True)
     if not _is_under_root(root, manifest):
         raise ManifestError("manifest must be inside root")
